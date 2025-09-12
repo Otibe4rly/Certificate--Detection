@@ -1,0 +1,14 @@
+university_logo
+registrar_signature
+official_stamp
+qr_code
+barcode
+watermark
+hologram
+serial_number
+institution_name
+student_name
+graduation_date
+degree_title
+seal_impression
+

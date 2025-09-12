@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Certificate Detection System - Test Interface</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #34495e;
+        }
+        input[type="file"] {
+            width: 100%;
+            padding: 10px;
+            border: 2px dashed #bdc3c7;
+            border-radius: 5px;
+            background-color: #f8f9fa;
+        }
+        button {
+            background-color: #3498db;
+            color: white;
+            padding: 12px 24px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        .result {
+            margin-top: 20px;
+            padding: 20px;
+            border-radius: 5px;
+            display: none;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .loading {
+            text-align: center;
+            color: #7f8c8d;
+        }
+        .feature-list {
+            list-style: none;
+            padding: 0;
+        }
+        .feature-list li {
+            padding: 5px 0;
+            border-bottom: 1px solid #ecf0f1;
+        }
+        .confidence-bar {
+            background-color: #ecf0f1;
+            height: 20px;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        .confidence-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #e74c3c, #f39c12, #27ae60);
+            transition: width 0.3s ease;
+        }
+        .api-info {
+            background-color: #e8f4fd;
+            border: 1px solid #bee5eb;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .api-info h3 {
+            margin-top: 0;
+            color: #0c5460;
+        }
+        .endpoint {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 3px;
+            font-family: monospace;
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Certificate Detection System</h1>
+        
+        <div class="api-info">
+            <h3>📡 API Endpoints</h3>
+            <div class="endpoint">POST http://localhost:5000/api/detect</div>
+            <div class="endpoint">POST http://localhost:5000/api/batch-detect</div>
+            <div class="endpoint">GET http://localhost:5000/health</div>
+            <div class="endpoint">GET http://localhost:5000/api/results</div>
+        </div>
+
+        <form id="detectionForm">
+            <div class="form-group">
+                <label for="imageFile">Select Certificate Image:</label>
+                <input type="file" id="imageFile" name="image" accept=".jpg,.jpeg,.png,.pdf" required>
+            </div>
+            
+            <button type="submit" id="submitBtn">🔍 Detect Certificate Features</button>
+        </form>
+
+        <div id="loading" class="loading" style="display: none;">
+            <p>🔄 Processing image... Please wait...</p>
+        </div>
+
+        <div id="result" class="result"></div>
+    </div>
+
+    <script>
+        document.getElementById('detectionForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const fileInput = document.getElementById('imageFile');
+            const submitBtn = document.getElementById('submitBtn');
+            const loading = document.getElementById('loading');
+            const result = document.getElementById('result');
+            
+            if (!fileInput.files[0]) {
+                alert('Please select an image file');
+                return;
+            }
+            
+            const formData = new FormData();
+            formData.append('image', fileInput.files[0]);
+            
+            // Show loading state
+            submitBtn.disabled = true;
+            loading.style.display = 'block';
+            result.style.display = 'none';
+            
+            try {
+                const response = await fetch('http://localhost:5000/api/detect', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    displayResult(data, true);
+                } else {
+                    displayResult(data, false);
+                }
+                
+            } catch (error) {
+                displayResult({ error: 'Network error: ' + error.message }, false);
+            } finally {
+                submitBtn.disabled = false;
+                loading.style.display = 'none';
+            }
+        });
+        
+        function displayResult(data, isSuccess) {
+            const result = document.getElementById('result');
+            result.className = 'result ' + (isSuccess ? 'success' : 'error');
+            
+            if (isSuccess) {
+                let html = `
+                    <h3>✅ Detection Results</h3>
+                    <p><strong>Result ID:</strong> ${data.result_id}</p>
+                    <p><strong>Filename:</strong> ${data.filename}</p>
+                    <p><strong>Verdict:</strong> <span style="font-weight: bold; color: ${getVerdictColor(data.verdict)}">${data.verdict}</span></p>
+                    <p><strong>Confidence Score:</strong> ${(data.confidence_score * 100).toFixed(1)}%</p>
+                    <p><strong>Timestamp:</strong> ${new Date(data.timestamp).toLocaleString()}</p>
+                `;
+                
+                if (data.detection_results) {
+                    html += '<h4>🔍 Detected Features:</h4><ul class="feature-list">';
+                    for (const [feature, details] of Object.entries(data.detection_results)) {
+                        if (typeof details === 'object' && details.confidence !== undefined) {
+                            const confidence = details.confidence;
+                            html += `
+                                <li>
+                                    <strong>${feature}:</strong> ${(confidence * 100).toFixed(1)}%
+                                    <div class="confidence-bar">
+                                        <div class="confidence-fill" style="width: ${confidence * 100}%"></div>
+                                    </div>
+                                </li>
+                            `;
+                        } else if (typeof details === 'number') {
+                            html += `<li><strong>${feature}:</strong> ${details}</li>`;
+                        }
+                    }
+                    html += '</ul>';
+                }
+                
+                if (data.analysis) {
+                    html += '<h4>📋 Analysis:</h4><ul class="feature-list">';
+                    for (const [key, value] of Object.entries(data.analysis)) {
+                        if (key !== 'confidence_score' && key !== 'verdict') {
+                            html += `<li><strong>${key}:</strong> ${value}</li>`;
+                        }
+                    }
+                    html += '</ul>';
+                }
+                
+                result.innerHTML = html;
+            } else {
+                result.innerHTML = `
+                    <h3>❌ Error</h3>
+                    <p><strong>Error:</strong> ${data.error || 'Unknown error occurred'}</p>
+                `;
+            }
+            
+            result.style.display = 'block';
+        }
+        
+        function getVerdictColor(verdict) {
+            switch (verdict.toLowerCase()) {
+                case 'authentic': return '#27ae60';
+                case 'suspicious': return '#f39c12';
+                case 'forged': return '#e74c3c';
+                default: return '#7f8c8d';
+            }
+        }
+        
+        // Test health endpoint on page load
+        window.addEventListener('load', async function() {
+            try {
+                const response = await fetch('http://localhost:5000/health');
+                const data = await response.json();
+                if (response.ok) {
+                    console.log('Server health:', data);
+                }
+            } catch (error) {
+                console.log('Server health check failed:', error);
+            }
+        });
+    </script>
+</body>
+</html>
